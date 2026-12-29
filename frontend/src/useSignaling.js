@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-
 export default function useSignaling(room) {
-  const channelRef = useRef(null); //In prep to sending files details first
+  const channelRef = useRef(null);
   const [status, setStatus] = useState("Not connected");
   const [log, setLog] = useState([]);
   const [progress, setProgress] = useState(0);
@@ -24,19 +23,20 @@ export default function useSignaling(room) {
     // The direct link changed state
     pc.onconnectionstatechange = () => addLog("Link: " + pc.connectionState);
 
+    // Tab 2: receive the pipe and listen on it
     pc.ondatachannel = (event) => {
       channelRef.current = event.channel;
       event.channel.binaryType = "arraybuffer";
       let details;
       let received = 0;
-      //collecting chunks and preparing for download
-      let chunks = []
+      let chunks = [];
 
       event.channel.onmessage = (e) => {
         // Text means the file's details
         if (typeof e.data === "string") {
           details = JSON.parse(e.data);
           received = 0;
+          chunks = [];
           addLog("Receiving: " + details.name);
           return;
         }
@@ -55,7 +55,8 @@ export default function useSignaling(room) {
           setTimeout(() => URL.revokeObjectURL(url), 1000);
           addLog("Downloaded: " + details.name);
         }
-    };
+      }; // closes onmessage
+    }; // closes ondatachannel
 
     ws.onopen = () => setStatus("Connected");
     ws.onclose = () => setStatus("Offline");
@@ -66,7 +67,7 @@ export default function useSignaling(room) {
       // Tab 1: someone arrived, so create the pipe and send an offer
       if (message.type === "joined") {
         const channel = pc.createDataChannel("file");
-        channelRef.current = channel; // tab 1 puts the pipe in the box
+        channelRef.current = channel;
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         ws.send(JSON.stringify(offer));
@@ -92,9 +93,7 @@ export default function useSignaling(room) {
       if (message.type === "candidate") {
         await pc.addIceCandidate(message.candidate);
       }
-
-    };
-  };
+    }; // closes ws.onmessage
 
     return () => {
       pc.close();
@@ -104,7 +103,8 @@ export default function useSignaling(room) {
 
   async function sendFile(file) {
     const channel = channelRef.current;
-    if (file.size > 80 * 1024 * 1024) {
+
+    if (file.size > 100 * 1024 * 1024) {
       setLog((old) => [...old, "File too big. The limit is 100 MB."]);
       return;
     }
