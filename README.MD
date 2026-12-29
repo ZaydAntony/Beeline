@@ -1,4 +1,4 @@
-#  Beeline
+#  Beeline - A Fun peer-to-peer file transfer --weekend project
 
 ![alt text](image.png)
 
